@@ -9,7 +9,7 @@
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Schild;font-weight:600;font-display:swap;src:url(barlow-semi-condensed-latin-600-normal.woff2) format("woff2")}
-:root{color-scheme:light dark;--bg:light-dark(#eceff1,#12171c);--card:light-dark(#fff,#1c232a);--ink:light-dark(#151b21,#eef2f5);--soft:light-dark(#55616c,#a5b1bc);--line:light-dark(#d5dbe0,#303a44);--edge:light-dark(#7c8893,#74808b);--blue:light-dark(#0a4a9c,#0b448d);--act:light-dark(#0a4a9c,#8dbcff);--actink:light-dark(#fff,#0b1d33);--red:light-dark(#b3261e,#ffa59d)}
+:root{color-scheme:light dark;--bg:light-dark(#eceff1,#12171c);--card:light-dark(#fff,#1c232a);--ink:light-dark(#151b21,#eef2f5);--soft:light-dark(#55616c,#a5b1bc);--line:light-dark(#d5dbe0,#303a44);--edge:light-dark(#7c8893,#74808b);--blue:light-dark(#0a4a9c,#0b448d);--act:light-dark(#0a4a9c,#8dbcff);--actink:light-dark(#fff,#0b1d33);--low:light-dark(#17693a,#7fd49d);--high:light-dark(#a63d17,#f2a583);--red:light-dark(#b3261e,#ffa59d)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Barlow,sans-serif;font-variant-numeric:tabular-nums}
 h1,h2,h3,p,ul{margin:0;padding:0}h1{font-size:20px;font-weight:600}h2{font-size:20px;font-weight:600}h3{font-size:18px;font-weight:600;line-height:1.25}
@@ -23,57 +23,65 @@ label{display:grid;gap:4px;font-size:15px;color:var(--soft)}label input,label se
 .wrap{max-width:720px;margin:auto;padding-inline:16px}
 .soft{color:var(--soft);font-size:15px}.err{color:var(--red);font-weight:600}
 a{color:var(--act)}
-header{background:var(--blue);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 0 20px}
+header{background:var(--blue);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 0 16px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header .bar button{background:none;border-color:#ffffff80}
-.fuel{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;border:1px solid #ffffff80;border-radius:8px;overflow:hidden}
-.fuel button{border:0;border-radius:0;background:none;padding-inline:4px}.fuel button+button{border-left:1px solid #ffffff80}
-.fuel button[aria-pressed=true]{background:#fff;color:#0a4a9c}.fuel button:focus-visible{outline-offset:-4px}
-.best{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:20px}
-.best .p{font-size:64px}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.icon{display:inline-grid;place-items:center;width:44px;padding:0;border-color:transparent;background:none}
+header .icon{margin-right:-12px}
+/* Preistafel: leuchtende Zeile = gewählte Sorte */
+.board{display:grid;gap:4px;margin-top:8px}
+.board button{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;min-height:44px;padding:4px 16px;border:0;border-radius:4px;background:#00000038;text-align:left}
+.board .fp{grid-column:2;grid-row:1/3;font-size:28px;text-align:right}.board .fn{grid-row:1/3}.board .fs{display:none;grid-column:1;font-size:15px;font-weight:400;line-height:1.25;align-self:start}
+.board [aria-pressed=true]{min-height:84px;background:#fff;color:#0a3f86;align-content:center}
+.board [aria-pressed=true] .fp{font-size:60px}.board [aria-pressed=true] .fn{grid-row:1;align-self:end;font-size:20px}.board [aria-pressed=true] .fs{display:block;color:#3d4a56}
+#demo{background:#f5c542;color:#2b2100}#demo .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:4px;font-size:15px;line-height:1.3}#demo button{flex:none;padding-inline:0;border:0;background:none;text-decoration:underline;text-underline-offset:3px}
+.low{color:var(--low);font-weight:600}.high{color:var(--high);font-weight:600}
 .p{font-family:Schild,Barlow,sans-serif;font-weight:600;line-height:1;white-space:nowrap}.p sup{font-size:.55em;vertical-align:baseline;position:relative;top:-.62em;margin-left:.06em}
 form.find{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:20px}
 .find .geo{grid-column:1/-1}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .check{display:flex;align-items:center;gap:8px;color:var(--ink);min-height:44px;font-size:17px}
 .msg{margin-top:16px;padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
-.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px}
 #list{list-style:none;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
-#list li{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:16px}#list li+li{border-top:1px solid var(--line)}
-#list .p{font-size:36px;text-align:right}.right{text-align:right}
-#list .closed{color:var(--soft)}
-.acts{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
-details{margin-top:12px;border:1px solid var(--edge);border-radius:8px;background:var(--card);padding-inline:16px}summary{min-height:44px;padding-block:9px;font-weight:600;cursor:pointer}details[open]{padding-bottom:12px}details form.find{margin-top:4px}
+#list li{display:grid;grid-template-columns:1fr auto;column-gap:16px;padding:12px 8px 4px 16px}#list li+li{border-top:1px solid var(--line)}
+#list .r{padding-right:8px;text-align:right}#list .p{font-size:32px}#list .addr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .closed,#list .closed .p{color:var(--soft)}#list .sum{align-self:center;font-size:15px}
+.row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.acts{display:flex;align-items:center}.acts [aria-pressed=true]{color:var(--act)}.acts [aria-pressed=true] .ic{fill:currentColor}
+.route{display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:4px 8px 4px 4px;padding:4px 12px;border-color:var(--act);background:var(--act);color:var(--actink);text-decoration:none;position:relative}.route::after{content:"";position:absolute;inset:-4px 0}.route .ic{width:16px;height:16px}
+.tool{position:relative;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}#reload{position:absolute;top:4px;right:4px}
+summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin-right:52px;padding:4px 0 4px 16px;list-style:none;cursor:pointer;line-height:1.25}summary::-webkit-details-marker{display:none}
+#where,#when{display:block}#where{font-weight:600}.fl{display:flex;align-items:center;gap:4px;flex:none;font-weight:600;color:var(--act)}details[open] .fl .ic{transform:rotate(180deg)}
+details>form,details>.opts{margin-inline:16px}details[open]{padding-bottom:12px}details form.find{margin-top:8px}
 #map{height:max(220px,34vh);height:max(220px,34svh);margin-top:12px;border:1px solid var(--line);border-radius:8px;isolation:isolate;font-family:Barlow,sans-serif;background:var(--card)}
 .tag{display:block;width:max-content;transform:translate(-50%,-100%);padding:3px 7px;border-radius:6px;background:#fff;color:#151b21;border:1px solid #55616c;font:600 17px/1.2 Schild,Barlow,sans-serif}
-.tag.top{background:#0a4a9c;color:#fff;border-color:#fff}.tag.mini{width:16px;height:16px;padding:0;border:2px solid #fff;border-radius:50%;background:#55616c;font-size:0;transform:translate(-50%,-50%)}.tag.on{outline:3px solid #f5b400}
+.tag.low{color:#17693a}.tag.high{color:#a63d17}.tag.top{background:#0a4a9c;color:#fff;border-color:#fff}.tag.mini{width:16px;height:16px;padding:0;border:2px solid #fff;border-radius:50%;background:#55616c;font-size:0;transform:translate(-50%,-50%)}.tag.on{outline:3px solid #f5b400}
 .leaflet-marker-icon:focus-visible{outline:none}.leaflet-marker-icon:focus-visible .tag{outline:3px solid #f5b400}
 #list li.on{box-shadow:inset 4px 0 #f5b400}#list li{scroll-margin-top:12px}
 @media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
 footer{padding:24px 0 calc(24px + env(safe-area-inset-bottom,0px))}
 dialog{width:min(520px,calc(100vw - 32px));border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}
 dialog form{display:grid;gap:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
-@media(max-width:380px){.best .p{font-size:52px}}
+@media(max-width:380px){.board [aria-pressed=true] .fp{font-size:48px}.route{margin-inline:0 8px}}
 </style></head><body>
+<!-- Symbole: Lucide (lucide.dev), ISC-Lizenz --><svg hidden><symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-navigation" viewBox="0 0 24 24"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" /></symbol><symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" /></symbol></svg>
 <header><div class="wrap">
-<div class="bar"><h1>Tankpreise</h1><button id="open-set" type="button">Einstellungen</button></div>
-<div class="fuel" role="group" aria-label="Kraftstoff"><button type="button" data-fuel="e5">Super E5</button><button type="button" data-fuel="e10">Super E10</button><button type="button" data-fuel="diesel">Diesel</button></div>
-<div class="best" id="best" hidden></div>
+<div class="bar"><h1>Tankpreise</h1><button class="icon" id="open-set" type="button" aria-label="Einstellungen"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button></div>
+<div class="board" role="group" aria-label="Günstigster Preis je Kraftstoff"><button type="button" data-fuel="e5"><span class="fn">Super E5</span><span class="fs"></span><span class="fp"></span></button><button type="button" data-fuel="e10"><span class="fn">Super E10</span><span class="fs"></span><span class="fp"></span></button><button type="button" data-fuel="diesel"><span class="fn">Diesel</span><span class="fs"></span><span class="fp"></span></button></div>
 </div></header>
+<div id="demo" hidden><div class="wrap"><p id="demotext"></p><button type="button" id="demoset" aria-label="Eigenen Schlüssel eintragen">Eintragen</button></div></div>
 <main class="wrap">
-<div class="msg" id="demo" hidden></div>
-<div class="head" id="head" hidden><div><h2 id="where"></h2><p class="soft" id="when"></p></div><button id="reload" type="button">Aktualisieren</button></div>
-<details id="filter"><summary>Ort und Filter</summary>
+<div class="tool"><button class="icon" id="reload" type="button" aria-label="Preise aktualisieren"><svg class="ic" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
+<details id="filter"><summary><span><span id="where"></span><span class="soft" id="when"></span></span><span class="fl">Filter<svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></span></summary>
 <form class="find" id="find"><input id="q" aria-label="Postleitzahl oder Ort" placeholder="Postleitzahl oder Ort" autocomplete="postal-code" required><button class="main">Suchen</button><button class="geo" id="geo" type="button">Meinen Standort verwenden</button></form>
 <div class="opts"><label>Umkreis<select id="rad"><option value="2">2 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option><option value="25">25 km</option></select></label>
 <label>Sortieren nach<select id="sort"><option value="price">Preis</option><option value="dist">Entfernung</option><option value="total">Kosten mit Anfahrt</option></select></label></div>
 <div class="opts" style="margin-top:4px"><label class="check"><input type="checkbox" id="onlyopen">Nur geöffnete</label><label class="check"><input type="checkbox" id="onlyfav">Nur gemerkte</label></div>
-</details>
+</details></div>
 <p id="status" role="status" class="msg" hidden></p>
 <div id="map" role="region" aria-label="Karte der Tankstellen" hidden></div>
 <ul id="list" hidden></ul>
 </main>
-<footer class="wrap soft"><p id="calc"></p><p>Preise: <a href="https://creativecommons.tankerkoenig.de" rel="noopener">Tankerkönig</a> (CC BY 4.0), Daten der Markttransparenzstelle für Kraftstoffe. Karte und Ortssuche: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>-Mitwirkende. Es gilt immer der Preis an der Zapfsäule.</p><p id="version"></p></footer>
+<footer class="wrap soft"><p id="legend">Preise in <span class="low">Grün</span> liegen höchstens 3 ct über dem günstigsten, in <span class="high">Rot</span> mehr als 8 ct.</p><p id="calc"></p><p>Preise: <a href="https://creativecommons.tankerkoenig.de" rel="noopener">Tankerkönig</a> (CC BY 4.0), Daten der Markttransparenzstelle für Kraftstoffe. Karte und Ortssuche: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>-Mitwirkende. Es gilt immer der Preis an der Zapfsäule.</p><p id="version"></p></footer>
 <dialog id="set" aria-labelledby="set-t"><form method="dialog" id="setform"><h2 id="set-t">Einstellungen</h2>
 <label>Tankerkönig-Schlüssel<input id="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
 <p class="soft">Den Schlüssel bekommst du kostenlos bei <a href="https://creativecommons.tankerkoenig.de" target="_blank" rel="noopener">tankerkoenig.de</a>. Er bleibt in diesem Browser gespeichert und geht nur an Tankerkönig.</p>

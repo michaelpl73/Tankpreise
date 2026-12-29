@@ -20,6 +20,9 @@ function price(p) { // 1.659 -> 1,65 mit hochgestellter 9
   const t = num(p, 3);
   return `<span class="p"><span aria-hidden="true">${t.slice(0, -1)}<sup>${t.slice(-1)}</sup></span><span style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden">${t} Euro</span></span>`;
 }
+const icon = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+// Preisstufe gegenüber dem günstigsten: bis 3 ct günstig, über 8 ct teuer
+const stufe = (s, best) => { const d = best ? s.p - best.p : 0; return !s.isOpen ? "" : d < 0.0305 ? "low" : d > 0.0805 ? "high" : ""; };
 const cost = s => s.p * st.litres;
 const total = s => s.p * (st.litres + 2 * s.dist * UMWEG * st.cons / 100);
 
@@ -85,27 +88,31 @@ function render() {
   document.querySelectorAll("[data-fuel]").forEach(b => b.setAttribute("aria-pressed", b.dataset.fuel === st.fuel));
   const unecht = demo || st.key.toLowerCase() === DEMOKEY;
   $("demo").hidden = !unecht;
-  $("demo").innerHTML = demo
-    ? "<b>Beispieldaten.</b> Diese Tankstellen und Preise sind erfunden. Für echte Preise und die Karte trägst du in den Einstellungen einen kostenlosen Tankerkönig-Schlüssel ein."
-    : "<b>Demo-Schlüssel: Die Preise sind nicht echt.</b> Für echte Preise trägst du in den Einstellungen deinen eigenen Schlüssel ein.";
-  const priced = stations.map(s => ({ ...s, p: s[st.fuel] })).filter(s => typeof s.p === "number" && s.p > 0 && s.dist <= +st.rad);
-  const shown = priced.filter(s => (!st.onlyopen || s.isOpen) && (!$("onlyfav").checked || st.favs.includes(s.id)));
+  $("demotext").textContent = demo ? "Beispieldaten: alles erfunden" : "Demo-Schlüssel: Preise nicht echt";
+  // Tankstellen mit Preis für eine Sorte, nach Umkreis und Filtern
+  const passend = f => stations.map(s => ({ ...s, p: s[f] })).filter(s => typeof s.p === "number" && s.p > 0 && s.dist <= +st.rad && (!st.onlyopen || s.isOpen) && (!$("onlyfav").checked || st.favs.includes(s.id)));
+  const billigste = l => l.filter(s => s.isOpen).reduce((a, b) => !a || b.p < a.p || (b.p === a.p && b.dist < a.dist) ? b : a, null);
+  document.querySelectorAll("[data-fuel]").forEach(b => {
+    const s = billigste(passend(b.dataset.fuel));
+    b.querySelector(".fp").innerHTML = s ? price(s.p) : `<span class="p">–</span>`;
+    b.querySelector(".fs").textContent = s ? `${unecht ? "Nicht echt: " : ""}${s.brand || s.name}, ${num(s.dist, 1)} km` : "";
+  });
+  const shown = passend(st.fuel);
   const by = { price: s => s.p, dist: s => s.dist, total }[st.sort];
   shown.sort((a, b) => by(a) - by(b) || a.dist - b.dist);
-  const open = shown.filter(s => s.isOpen), best = open.length ? open.reduce((a, b) => b.p < a.p || (b.p === a.p && b.dist < a.dist) ? b : a) : null;
-  $("best").hidden = !best;
-  if (best) $("best").innerHTML = `<div><p>${unecht ? "Preis nicht echt" : "Am günstigsten"}</p><h2>${esc(best.brand || best.name)}</h2><p>${num(best.dist, 1)} km entfernt</p></div>${price(best.p)}`;
-  $("head").hidden = !demo && !fetched;
-  $("reload").hidden = demo;
-  $("where").textContent = demo ? "Musterort" : !st.place ? "" : hint && isGeo() ? "Letzter Standort" : st.place.name;
-  $("when").textContent = (hint ? hint + " " : "") + (fetched ? "Stand " + fetched.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr" : "");
+  const best = billigste(shown);
+  $("reload").hidden = demo || !st.place;
+  $("where").textContent = demo ? "Musterort" : !st.place ? "Ort wählen" : hint && isGeo() ? "Letzter Standort" : st.place.name;
+  $("when").textContent = (hint ? hint + " " : `${st.rad} km Umkreis`) + (fetched ? (hint ? "" : ", ") + "Stand " + fetched.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr" : "");
   $("list").hidden = !shown.length;
+  $("legend").hidden = !shown.length;
   $("list").innerHTML = shown.map(s => {
     const diff = best ? Math.round((s.p - best.p) * 1000) / 10 : 0, fav = st.favs.includes(s.id), name = esc(s.brand || s.name);
-    const ziel = demo ? "" : `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.lat + "," + s.lng)}" aria-label="Route zu ${name}">Route</a><button type="button" data-map="${esc(s.id)}" aria-label="${name} auf der Karte zeigen">Karte</button>`;
-    return `<li data-id="${esc(s.id)}" class="${s.isOpen ? "" : "closed"}${s.id === picked ? " on" : ""}"><div><h3>${name}</h3><p class="soft">${esc(s.street)} ${esc(s.houseNumber)}, ${esc(s.place)}</p><p class="soft">${num(s.dist, 1)} km${s.isOpen ? "" : ", geschlossen"}</p></div>
-<div class="right">${price(s.p)}<p class="soft">${diff > 0 ? "+" + num(diff, diff % 1 ? 1 : 0) + " ct" : s.isOpen ? "Bestpreis" : ""}</p><p class="soft">${euro(st.sort === "total" ? total(s) : cost(s))}</p></div>
-<div class="acts">${ziel}<button type="button" data-fav="${esc(s.id)}" aria-pressed="${fav}" aria-label="${name} merken">${fav ? "Gemerkt" : "Merken"}</button></div></li>`;
+    const ziel = demo ? "" : `<button class="icon" type="button" data-map="${esc(s.id)}" aria-label="${name} auf der Karte zeigen">${icon("map")}</button>`;
+    const route = demo ? "" : `<a class="btn route" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.lat + "," + s.lng)}" aria-label="Route zu ${name}">${icon("navigation")}Route</a>`;
+    return `<li data-id="${esc(s.id)}" class="${s.isOpen ? "" : "closed"}${s.id === picked ? " on" : ""}"><h3>${name}</h3><div class="r ${stufe(s, best)}">${price(s.p)}</div>
+<p class="soft addr">${esc(s.street)} ${esc(s.houseNumber)}, ${esc(s.place)}</p><p class="soft r">${!s.isOpen ? "geschlossen" : diff > 0 ? "+" + num(diff, diff % 1 ? 1 : 0) + " ct" : "Bestpreis"}</p>
+<div class="row"><p class="sum">${num(s.dist, 1)} km, ${euro(st.sort === "total" ? total(s) : cost(s))}</p><div class="acts">${ziel}<button class="icon" type="button" data-fav="${esc(s.id)}" aria-pressed="${fav}" aria-label="${name} merken">${icon("bookmark")}</button>${route}</div></div></li>`;
   }).join("");
   drawMap(shown, best);
   if ((demo || fetched) && !shown.length) say(!stations.some(s => s.dist <= +st.rad) ? "Keine Tankstelle in diesem Umkreis. Wähle einen größeren Umkreis." : `Keine passende Tankstelle für ${FUEL[st.fuel]}. Ändere die Filter oder den Umkreis.`);
@@ -134,7 +141,7 @@ function drawMap(shown, best) {
   L.circleMarker(me, { radius: 9, weight: 3, color: "#fff", fillColor: "#d3302f", fillOpacity: 1, interactive: false }).addTo(layer);
   for (const s of cheap) {
     const top = best && s.id === best.id, t = num(s.p, 3);
-    tags[s.id] = L.marker([s.lat, s.lng], { title: `${s.brand || s.name}, ${t} Euro`, zIndexOffset: top ? 2000 : Math.round((3 - s.p) * 1000), icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="tag${top ? " top" : ""}${s.id === picked ? " on" : ""}">${t}</span>` }) }).on("click", () => pick(s.id, "list")).addTo(layer);
+    tags[s.id] = L.marker([s.lat, s.lng], { title: `${s.brand || s.name}, ${t} Euro`, zIndexOffset: top ? 2000 : Math.round((3 - s.p) * 1000), icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="tag ${top ? "top" : stufe(s, best)}${s.id === picked ? " on" : ""}">${t}</span>` }) }).on("click", () => pick(s.id, "list")).addTo(layer);
   }
   declutter();
 }
@@ -195,13 +202,14 @@ $("onlyopen").onchange = e => { st.onlyopen = e.target.checked; save(); render()
 $("onlyfav").onchange = render;
 $("reload").onclick = () => isGeo() ? locate(true) : refresh(true);
 $("list").onclick = e => {
-  if (e.target.dataset.map) return pick(e.target.dataset.map, "map");
-  const id = e.target.dataset.fav; if (!id) return;
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.map) return pick(b.dataset.map, "map");
+  const id = b.dataset.fav; if (!id) return;
   st.favs = st.favs.includes(id) ? st.favs.filter(f => f !== id) : [...st.favs, id]; save(); render();
   [...document.querySelectorAll("[data-fav]")].find(b => b.dataset.fav === id)?.focus();
 };
 function openSettings() { $("key").value = st.key; $("litres").value = st.litres; $("cons").value = st.cons; $("keyerr").hidden = true; $("set").showModal(); }
-$("open-set").onclick = openSettings;
+$("open-set").onclick = $("demoset").onclick = openSettings;
 $("cancel").onclick = () => $("set").close();
 $("setform").onsubmit = e => {
   const k = $("key").value.trim();
