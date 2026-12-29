@@ -3,6 +3,7 @@ const API = "https://creativecommons.tankerkoenig.de/json/list.php";
 const GEO = "https://nominatim.openstreetmap.org/search";
 const UMWEG = 1.3; // Tankerkönig liefert Luftlinie; die Straße ist im Schnitt etwa 30 % länger
 const $ = id => document.getElementById(id);
+const DEMOKEY = "00000000-0000-0000-0000-000000000002"; // öffentlicher Testschlüssel, liefert keine echten Preise
 const FUEL = { e5: "Super E5", e10: "Super E10", diesel: "Diesel" };
 const st = Object.assign({ key: "", fuel: "e5", rad: "5", sort: "price", onlyopen: true, litres: 40, cons: 7, favs: [], place: null }, load());
 const PAUSE = 60000, FRISCH = 300000; // Tankerkönig erlaubt eine Anfrage pro Minute
@@ -82,14 +83,18 @@ async function refresh(force) {
 
 function render() {
   document.querySelectorAll("[data-fuel]").forEach(b => b.setAttribute("aria-pressed", b.dataset.fuel === st.fuel));
-  $("demo").hidden = !demo;
+  const unecht = demo || st.key.toLowerCase() === DEMOKEY;
+  $("demo").hidden = !unecht;
+  $("demo").innerHTML = demo
+    ? "<b>Beispieldaten.</b> Diese Tankstellen und Preise sind erfunden. Für echte Preise und die Karte trägst du in den Einstellungen einen kostenlosen Tankerkönig-Schlüssel ein."
+    : "<b>Demo-Schlüssel: Die Preise sind nicht echt.</b> Für echte Preise trägst du in den Einstellungen deinen eigenen Schlüssel ein.";
   const priced = stations.map(s => ({ ...s, p: s[st.fuel] })).filter(s => typeof s.p === "number" && s.p > 0 && s.dist <= +st.rad);
   const shown = priced.filter(s => (!st.onlyopen || s.isOpen) && (!$("onlyfav").checked || st.favs.includes(s.id)));
   const by = { price: s => s.p, dist: s => s.dist, total }[st.sort];
   shown.sort((a, b) => by(a) - by(b) || a.dist - b.dist);
   const open = shown.filter(s => s.isOpen), best = open.length ? open.reduce((a, b) => b.p < a.p || (b.p === a.p && b.dist < a.dist) ? b : a) : null;
   $("best").hidden = !best;
-  if (best) $("best").innerHTML = `<div><p>Am günstigsten</p><h2>${esc(best.brand || best.name)}</h2><p>${num(best.dist, 1)} km entfernt</p></div>${price(best.p)}`;
+  if (best) $("best").innerHTML = `<div><p>${unecht ? "Preis nicht echt" : "Am günstigsten"}</p><h2>${esc(best.brand || best.name)}</h2><p>${num(best.dist, 1)} km entfernt</p></div>${price(best.p)}`;
   $("head").hidden = !demo && !fetched;
   $("reload").hidden = demo;
   $("where").textContent = demo ? "Musterort" : !st.place ? "" : hint && isGeo() ? "Letzter Standort" : st.place.name;
