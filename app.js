@@ -7,6 +7,8 @@ const FUEL = { e5: "Super E5", e10: "Super E10", diesel: "Diesel" };
 const st = Object.assign({ key: "", fuel: "e5", rad: "5", sort: "price", onlyopen: true, litres: 40, cons: 7, favs: [], place: null }, load());
 const PAUSE = 60000, FRISCH = 300000; // Tankerkönig erlaubt eine Anfrage pro Minute
 let stations = [], fetched = null, demo = false, run = 0, timer = 0;
+let map = null, layer = null, tags = {}, order = [], view = "", picked = null, hint = "";
+const HIER = "Mein Standort", isGeo = () => st.place?.name === HIER;
 
 function load() { try { return JSON.parse(localStorage.getItem("tankpreise")) || {}; } catch { return {}; } }
 function save() { try { localStorage.setItem("tankpreise", JSON.stringify(st)); } catch {} }
@@ -39,14 +41,20 @@ function demoStations() {
 
 // Lädt immer 25 km (Maximum); Umkreis, Sorte und Filter wirken lokal und kosten keine Anfrage.
 function cached() { try { return JSON.parse(localStorage.getItem("tankpreise-daten")) || {}; } catch { return {}; } }
+function km(a, b) { // Luftlinie
+  const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
 async function refresh(force) {
   const my = ++run; clearTimeout(timer); $("reload").disabled = false;
   if (!st.key) { demo = true; stations = demoStations(); fetched = null; say(""); return render(); }
   demo = false;
   if (!st.place) { stations = []; fetched = null; say("Gib eine Postleitzahl oder einen Ort ein oder verwende deinen Standort."); return render(); }
-  const c = cached(), alt = Date.now() - (c.time || 0), ort = st.place.lat + "," + st.place.lng;
-  if (c.ort === ort && c.stations && alt >= 0 && alt < (force === true ? PAUSE : FRISCH)) {
-    stations = c.stations; fetched = new Date(c.time); render();
+  const c = cached(), alt = Date.now() - (c.time || 0), weg = c.ort ? km(c.ort, st.place) : Infinity;
+  // Unterwegs: junge Preise weiterverwenden, solange sie den gewählten Umkreis noch abdecken
+  const deckt = weg <= 0.5 || (weg <= 5 && weg + +st.rad <= 25);
+  if (deckt && c.stations && alt >= 0 && alt < (force === true ? PAUSE : FRISCH)) {
+    stations = weg ? c.stations.map(s => ({ ...s, dist: km(st.place, s) })) : c.stations; fetched = new Date(c.time); render();
     if (force === true) { const s = Math.ceil((PAUSE - alt) / 1000); say(`Diese Preise sind gerade erst geladen. In ${s} Sekunden kannst du wieder aktualisieren.`); }
     return;
   }
@@ -64,7 +72,7 @@ async function refresh(force) {
     if (my !== run) return;
     if (!j.ok) throw new Error("Tankerkönig meldet: " + (j.message || "unbekannter Fehler"));
     stations = j.stations || []; fetched = new Date(); say("");
-    try { localStorage.setItem("tankpreise-daten", JSON.stringify({ ort, time: +fetched, stations })); } catch {}
+    try { localStorage.setItem("tankpreise-daten", JSON.stringify({ ort: { lat: +q.get("lat"), lng: +q.get("lng") }, time: +fetched, stations })); } catch {}
   } catch (e) {
     if (my !== run) return;
     stations = []; fetched = null; say(e.message, true); // nie alte Preise unter einem neuen Ort zeigen
@@ -84,21 +92,65 @@ function render() {
   if (best) $("best").innerHTML = `<div><p>Am günstigsten</p><h2>${esc(best.brand || best.name)}</h2><p>${num(best.dist, 1)} km entfernt</p></div>${price(best.p)}`;
   $("head").hidden = !demo && !fetched;
   $("reload").hidden = demo;
-  $("where").textContent = demo ? "Musterort" : st.place ? st.place.name : "";
-  $("when").textContent = fetched ? "Stand " + fetched.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr" : "";
+  $("where").textContent = demo ? "Musterort" : !st.place ? "" : hint && isGeo() ? "Letzter Standort" : st.place.name;
+  $("when").textContent = (hint ? hint + " " : "") + (fetched ? "Stand " + fetched.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr" : "");
   $("list").hidden = !shown.length;
   $("list").innerHTML = shown.map(s => {
     const diff = best ? Math.round((s.p - best.p) * 1000) / 10 : 0, fav = st.favs.includes(s.id), name = esc(s.brand || s.name);
-    const ziel = demo ? "" : `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.lat + "," + s.lng)}" aria-label="Route zu ${name}">Route</a>`;
-    return `<li class="${s.isOpen ? "" : "closed"}"><div><h3>${name}</h3><p class="soft">${esc(s.street)} ${esc(s.houseNumber)}, ${esc(s.place)}</p><p class="soft">${num(s.dist, 1)} km${s.isOpen ? "" : ", geschlossen"}</p></div>
+    const ziel = demo ? "" : `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.lat + "," + s.lng)}" aria-label="Route zu ${name}">Route</a><button type="button" data-map="${esc(s.id)}" aria-label="${name} auf der Karte zeigen">Karte</button>`;
+    return `<li data-id="${esc(s.id)}" class="${s.isOpen ? "" : "closed"}${s.id === picked ? " on" : ""}"><div><h3>${name}</h3><p class="soft">${esc(s.street)} ${esc(s.houseNumber)}, ${esc(s.place)}</p><p class="soft">${num(s.dist, 1)} km${s.isOpen ? "" : ", geschlossen"}</p></div>
 <div class="right">${price(s.p)}<p class="soft">${diff > 0 ? "+" + num(diff, diff % 1 ? 1 : 0) + " ct" : s.isOpen ? "Bestpreis" : ""}</p><p class="soft">${euro(st.sort === "total" ? total(s) : cost(s))}</p></div>
 <div class="acts">${ziel}<button type="button" data-fav="${esc(s.id)}" aria-pressed="${fav}" aria-label="${name} merken">${fav ? "Gemerkt" : "Merken"}</button></div></li>`;
   }).join("");
+  drawMap(shown, best);
   if ((demo || fetched) && !shown.length) say(!stations.some(s => s.dist <= +st.rad) ? "Keine Tankstelle in diesem Umkreis. Wähle einen größeren Umkreis." : `Keine passende Tankstelle für ${FUEL[st.fuel]}. Ändere die Filter oder den Umkreis.`);
   else if (demo || fetched) say("");
   $("calc").textContent = st.sort === "total"
     ? `Euro-Beträge: ${num(st.litres, 0)} Liter plus Hin- und Rückweg bei ${num(st.cons, 1)} l/100 km. Die Strecke ist geschätzt (Luftlinie plus 30 %).`
     : `Euro-Beträge: Kosten für ${num(st.litres, 0)} Liter.`;
+}
+
+function drawMap(shown, best) {
+  const on = !demo && !!fetched && typeof L !== "undefined";
+  $("map").hidden = !on; if (!on) return;
+  if (!map) {
+    map = L.map("map", { preferCanvas: true });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    map.on("zoomend", declutter);
+  }
+  map.invalidateSize();
+  const cheap = [...shown].sort((a, b) => a.p - b.p || a.dist - b.dist).slice(0, 20), ids = new Set(cheap.map(s => s.id));
+  const me = [st.place.lat, st.place.lng], neu = [me, st.rad, st.fuel, +fetched].join();
+  // Ausschnitt vor dem Zeichnen setzen, danach nur bei neuem Ort, Umkreis oder neuer Sorte
+  if (neu !== view) { view = neu; map.fitBounds(L.latLngBounds([me, ...cheap.map(s => [s.lat, s.lng])]).pad(0.12), { maxZoom: 15, animate: false }); }
+  layer.clearLayers(); tags = {}; order = cheap.map(s => s.id);
+  for (const s of shown) if (!ids.has(s.id)) tags[s.id] = L.circleMarker([s.lat, s.lng], { radius: 6, weight: 2, color: "#fff", fillColor: "#55616c", fillOpacity: 1 }).on("click", () => pick(s.id, "list")).addTo(layer);
+  L.circleMarker(me, { radius: 9, weight: 3, color: "#fff", fillColor: "#d3302f", fillOpacity: 1, interactive: false }).addTo(layer);
+  for (const s of cheap) {
+    const top = best && s.id === best.id, t = num(s.p, 3);
+    tags[s.id] = L.marker([s.lat, s.lng], { title: `${s.brand || s.name}, ${t} Euro`, zIndexOffset: top ? 2000 : Math.round((3 - s.p) * 1000), icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="tag${top ? " top" : ""}${s.id === picked ? " on" : ""}">${t}</span>` }) }).on("click", () => pick(s.id, "list")).addTo(layer);
+  }
+  declutter();
+}
+// Überlappen sich Schilder, behält das ausgewählte und dann das günstigere seinen Preis, das andere wird ein Punkt
+function declutter() {
+  const frei = [];
+  for (const id of [...order].sort((a, b) => (b === picked) - (a === picked))) {
+    const p = map.latLngToContainerPoint(tags[id].getLatLng()), eng = frei.some(q => Math.abs(q.x - p.x) < 54 && Math.abs(q.y - p.y) < 30);
+    if (!eng) frei.push(p);
+    tags[id].getElement()?.querySelector(".tag").classList.toggle("mini", eng);
+  }
+}
+function pick(id, ziel) {
+  picked = id;
+  document.querySelectorAll("#list li").forEach(li => li.classList.toggle("on", li.dataset.id === id));
+  document.querySelectorAll(".tag.on").forEach(t => t.classList.remove("on"));
+  const m = tags[id]; m?.getElement?.()?.querySelector?.(".tag")?.classList.add("on");
+  declutter();
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (ziel === "list") return [...document.querySelectorAll("#list li")].find(li => li.dataset.id === id)?.scrollIntoView({ behavior, block: "start" });
+  if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 14), { animate: false }); $("map").scrollIntoView({ behavior, block: "center" }); }
 }
 
 $("find").onsubmit = async e => {
@@ -112,25 +164,33 @@ $("find").onsubmit = async e => {
     const j = await getJSON(GEO + "?" + p);
     if (my !== run) return;
     if (!j.length) return say(`„${q}“ wurde nicht gefunden. Prüfe die Schreibweise.`, true);
-    st.place = { lat: +(+j[0].lat).toFixed(4), lng: +(+j[0].lon).toFixed(4), name: q }; save(); refresh();
+    st.place = { lat: +(+j[0].lat).toFixed(4), lng: +(+j[0].lon).toFixed(4), name: q }; hint = ""; save(); $("filter").open = false; refresh();
   } catch (e) { if (my === run) say(e.message, true); }
 };
-$("geo").onclick = () => {
-  if (!st.key) return openSettings();
-  if (!navigator.geolocation) return say("Dieser Browser kennt keinen Standort. Gib stattdessen einen Ort ein.", true);
-  const my = ++run; say("Standort wird bestimmt …");
+function locate(force) {
+  if (!st.key) return refresh();
+  const fail = (text, kurz) => {
+    if (!st.place) { say(text, true); $("filter").open = true; return; }
+    hint = kurz; refresh(force);
+  };
+  if (!navigator.geolocation) return fail("Dieser Browser kennt keinen Standort. Gib stattdessen einen Ort ein.", "Dieser Browser kennt keinen Standort.");
+  const my = ++run; clearTimeout(timer); $("reload").disabled = false; say("Standort wird bestimmt …");
   navigator.geolocation.getCurrentPosition(p => {
     if (my !== run) return;
-    st.place = { lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), name: "Mein Standort" }; save(); refresh();
-  }, e => { if (my === run) say(e.code === 1 ? "Der Standort ist nicht freigegeben. Erlaube ihn im Browser oder gib einen Ort ein." : "Der Standort ließ sich nicht bestimmen. Gib stattdessen einen Ort ein.", true); }, { timeout: 15000, maximumAge: 60000 });
-};
+    st.place = { lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), name: HIER }; hint = ""; save(); $("filter").open = false; refresh(force);
+  }, e => { if (my === run) fail(e.code === 1 ? "Der Standort ist nicht freigegeben. Erlaube ihn im Browser oder gib einen Ort ein." : "Der Standort ließ sich nicht bestimmen. Gib stattdessen einen Ort ein.", e.code === 1 ? "Standort nicht freigegeben." : "Standort nicht gefunden."); }, { timeout: 15000, maximumAge: force ? 0 : 15000 });
+}
+$("geo").onclick = () => st.key ? locate() : openSettings();
+// Aus dem Hintergrund zurück: Standort und Preise erneuern, wenn sie älter als fünf Minuten sind
+document.addEventListener("visibilitychange", () => { if (!document.hidden && fetched && isGeo() && Date.now() - fetched > FRISCH) locate(); });
 document.querySelectorAll("[data-fuel]").forEach(b => b.onclick = () => { st.fuel = b.dataset.fuel; save(); render(); });
-$("rad").onchange = e => { st.rad = e.target.value; save(); render(); };
+$("rad").onchange = e => { st.rad = e.target.value; save(); refresh(); };
 $("sort").onchange = e => { st.sort = e.target.value; save(); render(); };
 $("onlyopen").onchange = e => { st.onlyopen = e.target.checked; save(); render(); };
 $("onlyfav").onchange = render;
-$("reload").onclick = () => refresh(true);
+$("reload").onclick = () => isGeo() ? locate(true) : refresh(true);
 $("list").onclick = e => {
+  if (e.target.dataset.map) return pick(e.target.dataset.map, "map");
   const id = e.target.dataset.fav; if (!id) return;
   st.favs = st.favs.includes(id) ? st.favs.filter(f => f !== id) : [...st.favs, id]; save(); render();
   [...document.querySelectorAll("[data-fav]")].find(b => b.dataset.fav === id)?.focus();
@@ -144,8 +204,9 @@ $("setform").onsubmit = e => {
   const neu = k !== st.key;
   if (neu) { st.last = 0; try { localStorage.removeItem("tankpreise-daten"); } catch {} }
   st.key = k; st.litres = +$("litres").value; st.cons = +$("cons").value; save();
-  neu ? refresh() : render();
+  neu ? locate() : render();
 };
-$("rad").value = st.rad; $("sort").value = st.sort; $("onlyopen").checked = st.onlyopen; if (st.place && st.place.name !== "Mein Standort") $("q").value = st.place.name;
-refresh();
+$("rad").value = st.rad; $("sort").value = st.sort; $("onlyopen").checked = st.onlyopen; if (st.place && !isGeo()) $("q").value = st.place.name;
+$("version").textContent = `Version ${VERSION} vom ${STAND}`;
+locate();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");

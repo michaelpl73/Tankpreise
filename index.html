@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Spritpreise der Tankstellen in deiner Nähe vergleichen">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0a4a9c">
+<link rel="stylesheet" href="leaflet.css">
 <style>
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-latin-600-normal.woff2) format("woff2")}
@@ -42,6 +43,13 @@ form.find{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:20px}
 #list .p{font-size:36px;text-align:right}.right{text-align:right}
 #list .closed{color:var(--soft)}
 .acts{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+details{margin-top:12px;border:1px solid var(--edge);border-radius:8px;background:var(--card);padding-inline:16px}summary{min-height:44px;padding-block:9px;font-weight:600;cursor:pointer}details[open]{padding-bottom:12px}details form.find{margin-top:4px}
+#map{height:max(220px,34vh);height:max(220px,34svh);margin-top:12px;border:1px solid var(--line);border-radius:8px;isolation:isolate;font-family:Barlow,sans-serif;background:var(--card)}
+.tag{display:block;width:max-content;transform:translate(-50%,-100%);padding:3px 7px;border-radius:6px;background:#fff;color:#151b21;border:1px solid #55616c;font:600 17px/1.2 Schild,Barlow,sans-serif}
+.tag.top{background:#0a4a9c;color:#fff;border-color:#fff}.tag.mini{width:16px;height:16px;padding:0;border:2px solid #fff;border-radius:50%;background:#55616c;font-size:0;transform:translate(-50%,-50%)}.tag.on{outline:3px solid #f5b400}
+.leaflet-marker-icon:focus-visible{outline:none}.leaflet-marker-icon:focus-visible .tag{outline:3px solid #f5b400}
+#list li.on{box-shadow:inset 4px 0 #f5b400}#list li{scroll-margin-top:12px}
+@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
 footer{padding:24px 0 calc(24px + env(safe-area-inset-bottom,0px))}
 dialog{width:min(520px,calc(100vw - 32px));border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}
 dialog form{display:grid;gap:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
@@ -53,20 +61,23 @@ dialog form{display:grid;gap:16px}.two{display:grid;grid-template-columns:1fr 1f
 <div class="best" id="best" hidden></div>
 </div></header>
 <main class="wrap">
-<div class="msg" id="demo" hidden><b>Beispieldaten.</b> Diese Tankstellen und Preise sind erfunden. Für echte Preise trägst du in den Einstellungen einen kostenlosen Tankerkönig-Schlüssel ein.</div>
+<div class="msg" id="demo" hidden><b>Beispieldaten.</b> Diese Tankstellen und Preise sind erfunden. Für echte Preise und die Karte trägst du in den Einstellungen einen kostenlosen Tankerkönig-Schlüssel ein.</div>
+<div class="head" id="head" hidden><div><h2 id="where"></h2><p class="soft" id="when"></p></div><button id="reload" type="button">Aktualisieren</button></div>
+<details id="filter"><summary>Ort und Filter</summary>
 <form class="find" id="find"><input id="q" aria-label="Postleitzahl oder Ort" placeholder="Postleitzahl oder Ort" autocomplete="postal-code" required><button class="main">Suchen</button><button class="geo" id="geo" type="button">Meinen Standort verwenden</button></form>
 <div class="opts"><label>Umkreis<select id="rad"><option value="2">2 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option><option value="25">25 km</option></select></label>
 <label>Sortieren nach<select id="sort"><option value="price">Preis</option><option value="dist">Entfernung</option><option value="total">Kosten mit Anfahrt</option></select></label></div>
 <div class="opts" style="margin-top:4px"><label class="check"><input type="checkbox" id="onlyopen">Nur geöffnete</label><label class="check"><input type="checkbox" id="onlyfav">Nur gemerkte</label></div>
+</details>
 <p id="status" role="status" class="msg" hidden></p>
-<div class="head" id="head" hidden><div><h2 id="where"></h2><p class="soft" id="when"></p></div><button id="reload" type="button">Aktualisieren</button></div>
+<div id="map" role="region" aria-label="Karte der Tankstellen" hidden></div>
 <ul id="list" hidden></ul>
 </main>
-<footer class="wrap soft"><p id="calc"></p><p>Preise: <a href="https://creativecommons.tankerkoenig.de" rel="noopener">Tankerkönig</a> (CC BY 4.0), Daten der Markttransparenzstelle für Kraftstoffe. Ortssuche: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>-Mitwirkende. Es gilt immer der Preis an der Zapfsäule.</p></footer>
+<footer class="wrap soft"><p id="calc"></p><p>Preise: <a href="https://creativecommons.tankerkoenig.de" rel="noopener">Tankerkönig</a> (CC BY 4.0), Daten der Markttransparenzstelle für Kraftstoffe. Karte und Ortssuche: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>-Mitwirkende. Es gilt immer der Preis an der Zapfsäule.</p><p id="version"></p></footer>
 <dialog id="set" aria-labelledby="set-t"><form method="dialog" id="setform"><h2 id="set-t">Einstellungen</h2>
 <label>Tankerkönig-Schlüssel<input id="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
 <p class="soft">Den Schlüssel bekommst du kostenlos bei <a href="https://creativecommons.tankerkoenig.de" target="_blank" rel="noopener">tankerkoenig.de</a>. Er bleibt in diesem Browser gespeichert und geht nur an Tankerkönig.</p>
 <p class="err" id="keyerr" role="alert" hidden>Das ist kein gültiger Schlüssel. Er hat 36 Zeichen mit vier Bindestrichen.</p>
 <div class="two"><label>Tankmenge in Litern<input id="litres" type="number" min="1" max="200" required></label><label>Verbrauch (l/100 km)<input id="cons" type="number" min="1" max="40" step="0.1" required></label></div>
 <div class="two"><button type="button" id="cancel">Abbrechen</button><button class="main">Speichern</button></div></form></dialog>
-<script src="app.js"></script></body></html>
+<script src="version.js"></script><script src="leaflet.min.js"></script><script src="app.js"></script></body></html>
